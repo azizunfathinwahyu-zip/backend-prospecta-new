@@ -4,10 +4,14 @@ import jwt from "jsonwebtoken";
 import {
   userLoginValidation,
   userRegisterValidation,
+  verifyUserValidation,
+  verifyOtpValidation,
   refreshTokenValidation,
+  resetPassValidation,
 } from "../validations/user.validation.js";
 import UserModel from "../models/User.model.js";
 import AuthTokenModel from "../models/AuthToken.model.js";
+import UserOtpModel from "../models/UserOtp.model.js";
 import AppError from "../utils/AppError.js";
 
 const authRouter = express.Router();
@@ -75,6 +79,72 @@ authRouter.post("/login", async (req, res) => {
   res.status(200).set("Content-Type", "application/json").json({
     status: "success",
     data: { accessToken, refreshToken },
+  });
+});
+
+authRouter.get("/verify-user", async (req, res) => {
+  const validation = verifyUserValidation.validate(req.body);
+  if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
+
+  const user = await UserModel.findOne({ email: validation.value.email });
+
+  if (!user) throw new AppError("User not found", 404);
+
+  const hashedOtp = await bcrypt.hash("123456", 10);
+
+  const newUserOtp = new UserOtpModel({
+    userId: user._id,
+    otp: hashedOtp,
+    expiresIn: new Date(Date.now() + 1000 * 60),
+  });
+
+  await newUserOtp.save();
+
+  res.status(200).set("Content-Type", "application/json").json({
+    status: "success",
+    message: "Password reset link sent to email",
+  });
+});
+
+authRouter.post("/verify-otp", async (req, res) => {
+  const validation = verifyOtpValidation.validate(req.body);
+  if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
+
+  const user = await UserOtpModel.findOne({ otp: validation.value.otp });
+
+  if (!user) throw new AppError("User not found", 404);
+
+  const isOtpValid = await bcrypt.compare(validation.value.otp, user.otp);
+  if (!isOtpValid) throw new AppError("Invalid OTP", 401);
+
+  res.status(200).set("Content-Type", "application/json").json({
+    status: "success",
+    message: "OTP verified successfully",
+  });
+});
+
+authRouter.put("/reset-password", async (req, res) => {
+  const validation = resetPassValidation.validate(req.body);
+  if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
+
+  const user = await UserOtpModel.findOne({ otp: validation.value.otp });
+
+  if (!user) throw new AppError("User not found", 404);
+
+  const { userId, otp, expiresIn } = user;
+  if (expiresIn < new Date()) throw new AppError("OTP expired", 400);
+
+  const isOtpValid = await bcrypt.compare(validation.value.otp, otp);
+  if (!isOtpValid) throw new AppError("Invalid OTP", 401);
+
+  const newPassword = await bcrypt.hash(validation.value.newPassword, 10);
+  await UserModel.updateOne({ _id: userId }, { password: newPassword });
+
+  await UserOtpModel.deleteOne({ userId });
+
+  res.status(200).set("Content-Type", "application/json").json({
+    status: "success",
+    message: "Password reset successfully",
   });
 });
 
