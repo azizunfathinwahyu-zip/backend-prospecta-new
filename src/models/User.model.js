@@ -16,6 +16,14 @@ const userSchema = new mongoose.Schema(
       required: [true, "Password is required"],
       minlength: [8, "Minimum password length is 8 characters"],
     },
+    position: {
+      type: String,
+      required: [true, "Position is required"],
+    },
+    image: {
+      type: String,
+      required: false,
+    },
   },
   { timestamps: true }
 );

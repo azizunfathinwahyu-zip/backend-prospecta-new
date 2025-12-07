@@ -4,6 +4,8 @@ export const userRegisterValidation = Joi.object({
   username: Joi.string().min(3).max(30).required(),
   email: Joi.string().email().required(),
   password: Joi.string().min(8).required(),
+  position: Joi.string().required(),
+  image: Joi.string().allow(null, "").optional(),
 });
 
 export const userLoginValidation = Joi.object({
@@ -16,11 +18,13 @@ export const verifyUserValidation = Joi.object({
 });
 
 export const verifyOtpValidation = Joi.object({
-  otp: Joi.string().min(6).required(),
+  email: Joi.string().email().required(),
+  otp: Joi.string().length(6).required(),
 });
 
 export const resetPassValidation = Joi.object({
-  otp: Joi.string().min(6).required(),
+  email: Joi.string().email().required(),
+  newPassword: Joi.string().min(8).required(),
 });
 
 export const refreshTokenValidation = Joi.object({
