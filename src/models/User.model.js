@@ -16,9 +16,9 @@ const userSchema = new mongoose.Schema(
       required: [true, "Password is required"],
       minlength: [8, "Minimum password length is 8 characters"],
     },
-    position: {
+    role: {
       type: String,
-      required: [true, "Position is required"],
+      required: [true, "Role is required"],
     },
     image: {
       type: String,

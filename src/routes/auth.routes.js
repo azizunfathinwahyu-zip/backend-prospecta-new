@@ -11,12 +11,13 @@ import {
 } from "../validations/auth.validation.js";
 import UserModel from "../models/User.model.js";
 import AuthTokenModel from "../models/AuthToken.model.js";
-import UserOtpModel from "../models/UserOtp.model.js";
 import AppError from "../utils/AppError.js";
+import nodemailer from "nodemailer";
+import { upload } from "../services/uploadImage.services.js";
 
 const authRouter = express.Router();
 
-authRouter.post("/register", async (req, res) => {
+authRouter.post("/register", upload.single("image"), async (req, res) => {
   const validation = userRegisterValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
@@ -27,12 +28,14 @@ authRouter.post("/register", async (req, res) => {
 
   const hashedPassword = await bcrypt.hash(validation.value.password, 10);
 
+  const { username, email, role } = validation.value;
+
   const newUser = new UserModel({
-    username: validation.value.username,
-    email: validation.value.email,
+    username,
+    email,
     password: hashedPassword,
-    position: validation.value.position,
-    image: validation.value.image || "",
+    role,
+    image: req.file ? req.file.filename : "",
   });
 
   await newUser.save();
@@ -51,7 +54,7 @@ authRouter.post("/login", async (req, res) => {
 
   if (!user) throw new AppError("Invalid email or password", 401);
 
-  const { _id, username, email, position, password } = user;
+  const { _id, username, email, role, password } = user;
 
   const isPasswordCorrect = await bcrypt.compare(
     validation.value.password,
@@ -60,12 +63,12 @@ authRouter.post("/login", async (req, res) => {
   if (!isPasswordCorrect) throw new AppError("Invalid email or password", 401);
 
   const accessToken = jwt.sign(
-    { _id, username, email, position },
+    { _id, username, email, role },
     process.env.JWT_ACCESS_KEY,
     { expiresIn: "10m" }
   );
   const refreshToken = jwt.sign(
-    { _id, username, email, position },
+    { _id, username, email, role },
     process.env.JWT_REFRESH_KEY,
     { expiresIn: "7d" }
   );
@@ -130,44 +133,48 @@ authRouter.post("/reset/request", async (req, res) => {
 
   if (!user) throw new AppError("User not found", 404);
 
-  const hashedOtp = await bcrypt.hash("123456", 10);
-
-  const newUserOtp = new UserOtpModel({
-    userId: user._id,
-    otp: hashedOtp,
-    expiresIn: new Date(Date.now() + 1000 * 60),
+  let transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.TRANSPORTER_USER,
+      pass: process.env.TRANSPORTER_PASS,
+    },
   });
 
-  await newUserOtp.save();
+  let mailOptions = {
+    from: "noreply@gmail.com",
+    to: "beckham44997@gmail.com",
+    subject: "Reset Your Account Password",
+    html: `<h2>Prospecta Password Reset</h2>
+      <p>We've received your request to reset your password. Please click the link below to complete the reset.</p>
+      <a href="${process.env.FRONTEND_URL}/auth/reset-password?email=${validation.value.email}"
+      style="
+          display: inline-block;
+          padding: 10px 20px;
+          background-color: #330099;
+          color: #ffffff;
+          text-decoration: none;
+          border-radius: 6px;
+          font-size: 16px;
+          font-weight: bold;
+          text-align: center;
+          font-family: Arial, sans-serif;
+      ">
+      Reset Password
+    </a>
+    <p>This link is valid for a single use and expires in 24 hours.</p>`,
+  };
 
-  res.status(200).set("Content-Type", "application/json").json({
-    status: "success",
-    message: "Password reset link sent to email",
-  });
-});
+  try {
+    await transporter.sendMail(mailOptions);
 
-authRouter.post("/reset/verify-otp", async (req, res) => {
-  const validation = verifyOtpValidation.validate(req.body);
-  if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
-
-  const user = await UserModel.findOne({ email: validation.value.email });
-  if (!user) throw new AppError("User not found", 404);
-
-  const userOtp = await UserOtpModel.findOne({ userId: user._id });
-  if (!userOtp) throw new AppError("User OTP not found", 404);
-
-  if (userOtp.expiresIn < new Date()) throw new AppError("OTP expired", 400);
-
-  const isOtpValid = await bcrypt.compare(
-    validation.value.otp.toString(),
-    userOtp.otp
-  );
-  if (!isOtpValid) throw new AppError("Invalid OTP", 401);
-
-  res.status(200).set("Content-Type", "application/json").json({
-    status: "success",
-    message: "OTP verified successfully",
-  });
+    return res.status(200).json({
+      status: "success",
+      message: "Password reset link sent to email",
+    });
+  } catch (err) {
+    throw new AppError("Failed to send reset link email", 500);
+  }
 });
 
 authRouter.put("/reset/new-password", async (req, res) => {

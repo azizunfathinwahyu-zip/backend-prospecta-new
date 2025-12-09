@@ -11,10 +11,11 @@ dotenv.config();
 const app = express();
 const PORT = 8080;
 const dbName = "prospecta";
-const databaseUri = `mongodb+srv://prospecta-asah:${process.env.MONGODB_ATLAS_PASS}@prospecta-asah.9ylzymr.mongodb.net/${dbName}?retryWrites=true&w=majority`;
+const databaseUri = `mongodb+srv://ProspectaTeam:${process.env.MONGODB_ATLAS_PASS}@asahprospecta.jvdnblo.mongodb.net/${dbName}?appName=AsahProspecta`;
 
 app.use(cors());
 app.use(express.json());
+app.use("/images", express.static("public/images"));
 
 async function startServer() {
   try {
