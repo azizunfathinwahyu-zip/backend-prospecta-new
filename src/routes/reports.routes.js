@@ -1,0 +1,72 @@
+import express from "express";
+import UserModel from "../models/User.model.js";
+import CustomerModel from "../models/Customer.model.js";
+import AppError from "../utils/AppError.js";
+import authenticateTokenHandler from "../middlewares/authenticateToken.middleware.js";
+import mongoose from "mongoose";
+import ReportModel from "../models/Report.model.js";
+import { postReportValidation } from "../validations/report.validation.js";
+
+const reportsRouter = express.Router();
+
+reportsRouter.use(authenticateTokenHandler);
+
+reportsRouter.get("/", async (req, res) => {
+  const reports = await ReportModel.find().select("-__v");
+  if (!reports) throw new AppError("Reports not found", 404);
+
+  res.status(200).set("Content-Type", "application/json").json({
+    status: "success",
+    data: { reports },
+  });
+});
+
+reportsRouter.get("/:id", async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id))
+    throw new AppError("Invalid ID", 400);
+
+  const user = await UserModel.findById(req.params.id);
+  if (!user) throw new AppError("Report not found", 404);
+
+  const reports = await ReportModel.find({ userId: req.params.id }).select(
+    "-__v"
+  );
+  if (!reports) throw new AppError("Report not found", 404);
+
+  res.status(200).set("Content-Type", "application/json").json({
+    status: "success",
+    data: { reports },
+  });
+});
+
+reportsRouter.post("/", async (req, res) => {
+  const validation = postReportValidation.validate(req.body);
+  if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
+
+  const { userId, customerId, contactingDate, status } = validation.value;
+
+  const user = await UserModel.findById(userId);
+  if (!user) throw new AppError("User not found", 404);
+
+  const customer = await CustomerModel.findById(customerId);
+  if (!customer) throw new AppError("Customer not found", 404);
+
+  const newReport = new ReportModel({
+    userId,
+    customerId,
+    contactingDate,
+    status,
+  });
+
+  const savedReport = await newReport.save();
+
+  res
+    .status(200)
+    .set("Content-Type", "application/json")
+    .json({
+      status: "success",
+      data: { reportId: savedReport._id },
+    });
+});
+
+export default reportsRouter;

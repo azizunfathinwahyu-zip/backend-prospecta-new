@@ -17,7 +17,7 @@ usersRouter.get("/", async (req, res) => {
   const users = await UserModel.find();
   if (!users) throw new AppError("Users not found", 404);
 
-  const imageUser = users.map((user) => {
+  const userList = users.map((user) => {
     const imageUrl = user.image
       ? `${req.protocol}://${req.get("host")}/images/${user.image}`
       : null;
@@ -27,10 +27,13 @@ usersRouter.get("/", async (req, res) => {
     return { _id, username, email, role, imageUrl };
   });
 
-  res.status(200).set("Content-Type", "application/json").json({
-    status: "success",
-    data: { imageUser },
-  });
+  res
+    .status(200)
+    .set("Content-Type", "application/json")
+    .json({
+      status: "success",
+      data: { users: userList },
+    });
 });
 
 usersRouter.get("/:id", async (req, res) => {

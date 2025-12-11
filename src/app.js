@@ -4,6 +4,8 @@ import cors from "cors";
 import mongoose from "mongoose";
 import authRouter from "./routes/auth.routes.js";
 import usersRouter from "./routes/users.routes.js";
+import reportsRouter from "./routes/reports.routes.js";
+import customersRouter from "./routes/customers.routes.js";
 import errorHandler from "./middlewares/errorHandler.middleware.js";
 
 dotenv.config();
@@ -24,6 +26,8 @@ async function startServer() {
 
     app.use("/v1/auth", authRouter);
     app.use("/v1/users", usersRouter);
+    app.use("/v1/reports", reportsRouter);
+    app.use("/v1/customers", customersRouter);
     app.use(errorHandler);
 
     app.listen(PORT, () => {
