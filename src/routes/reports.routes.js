@@ -6,10 +6,12 @@ import authenticateTokenHandler from "../middlewares/authenticateToken.middlewar
 import mongoose from "mongoose";
 import ReportModel from "../models/Report.model.js";
 import { postReportValidation } from "../validations/report.validation.js";
+import PDFDocument from "pdfkit";
+import { generateReportPDF } from "../services/exportReport.services.js";
 
 const reportsRouter = express.Router();
 
-reportsRouter.use(authenticateTokenHandler);
+// reportsRouter.use(authenticateTokenHandler);
 
 reportsRouter.get("/", async (req, res) => {
   const reports = await ReportModel.find().select("-__v");
@@ -37,6 +39,38 @@ reportsRouter.get("/:id", async (req, res) => {
     status: "success",
     data: { reports },
   });
+});
+
+reportsRouter.get("/export/:id", async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id))
+    throw new AppError("Invalid ID", 400);
+
+  const user = await UserModel.findById(req.params.id);
+  if (!user) throw new AppError("Report not found", 404);
+
+  const reports = await ReportModel.find({ userId: req.params.id }).select(
+    "-__v"
+  );
+  if (!reports || reports.length === 0)
+    throw new AppError("Report not found", 404);
+
+  const formattedReport = await Promise.all(
+    reports.map(async (report) => {
+      const customer = await CustomerModel.findById(report.customerId).select(
+        "-__v"
+      );
+      const { ID, name, email, phone } = customer;
+
+      report.customerID = ID;
+      report.customerName = name;
+      report.customerEmail = email;
+      report.customerPhone = phone;
+
+      return report;
+    })
+  );
+
+  generateReportPDF(formattedReport, res);
 });
 
 reportsRouter.post("/", async (req, res) => {
