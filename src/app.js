@@ -12,7 +12,7 @@ import dashboardRouter from "./routes/dashboard.routes.js";
 dotenv.config();
 
 const app = express();
-const PORT = 8080;
+const PORT = process.env.PORT || 8080;
 const dbName = "prospecta";
 const databaseUri = `mongodb+srv://ProspectaTeam:${process.env.MONGODB_ATLAS_PASS}@asahprospecta.jvdnblo.mongodb.net/${dbName}?appName=AsahProspecta`;
 
