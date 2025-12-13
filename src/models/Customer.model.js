@@ -15,10 +15,10 @@ const customerSchema = new mongoose.Schema(
     education: String,
     day: Number,
     month: String,
-    campaign: Number,
-    poutcome: String,
+    year: String,
     phone: String,
     email: String,
+    status: String,
     probability: Number,
   },
   { timestamps: true }

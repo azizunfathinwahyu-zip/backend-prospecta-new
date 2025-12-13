@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 
 const customersRouter = express.Router();
 
-// customersRouter.use(authenticateTokenHandler);
+customersRouter.use(authenticateTokenHandler);
 
 customersRouter.get("/", async (req, res) => {
   const customers = await CustomerModel.find().select("-__v");

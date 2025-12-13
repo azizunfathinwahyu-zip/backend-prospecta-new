@@ -9,13 +9,13 @@ export const generateReportPDF = (reports, res) => {
     "attachment; filename=sales-reports.pdf"
   );
 
-  const acceptedCustomer = reports.filter((r) => r.status === "accept");
-  const rejectedCustomer = reports.filter((r) => r.status === "reject");
+  const acceptedCustomer = reports.filter((r) => r.status === "accepted");
+  const rejectedCustomer = reports.filter((r) => r.status === "rejected");
 
   doc.pipe(res);
 
   doc.fontSize(20).font("Helvetica-Bold").text("Sales Customer Report");
-  doc.fontSize(10).text(`#${reports[0].userId}`).moveDown(0.2);
+  doc.fontSize(10).text(`#${reports[0].salesId}`).moveDown(0.2);
   doc.text(`Date: ${new Date().toLocaleDateString()}`);
 
   doc.moveDown(2);

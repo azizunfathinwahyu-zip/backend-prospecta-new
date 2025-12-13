@@ -83,7 +83,7 @@ usersRouter.post("/", upload.single("image"), async (req, res) => {
     });
 });
 
-usersRouter.put("/:id", async (req, res) => {
+usersRouter.put("/:id", upload.single("image"), async (req, res) => {
   const validation = putUserValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 

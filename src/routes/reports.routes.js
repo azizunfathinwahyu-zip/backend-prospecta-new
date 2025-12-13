@@ -4,14 +4,13 @@ import CustomerModel from "../models/Customer.model.js";
 import AppError from "../utils/AppError.js";
 import authenticateTokenHandler from "../middlewares/authenticateToken.middleware.js";
 import mongoose from "mongoose";
-import ReportModel from "../models/Report.model.js";
+import ReportModel from "../models/CustomerReports.model.js";
 import { postReportValidation } from "../validations/report.validation.js";
-import PDFDocument from "pdfkit";
 import { generateReportPDF } from "../services/exportReport.services.js";
 
 const reportsRouter = express.Router();
 
-// reportsRouter.use(authenticateTokenHandler);
+reportsRouter.use(authenticateTokenHandler);
 
 reportsRouter.get("/", async (req, res) => {
   const reports = await ReportModel.find().select("-__v");
@@ -77,22 +76,28 @@ reportsRouter.post("/", async (req, res) => {
   const validation = postReportValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
-  const { userId, customerId, contactingDate, status } = validation.value;
+  const { salesId, customerId, status } = validation.value;
 
-  const user = await UserModel.findById(userId);
+  const user = await UserModel.findById(salesId);
   if (!user) throw new AppError("User not found", 404);
 
   const customer = await CustomerModel.findById(customerId);
   if (!customer) throw new AppError("Customer not found", 404);
 
   const newReport = new ReportModel({
-    userId,
+    salesId,
     customerId,
-    contactingDate,
-    status,
   });
 
   const savedReport = await newReport.save();
+
+  const nowDate = new Date();
+  await CustomerModel.findByIdAndUpdate(customerId, {
+    status,
+    day: nowDate.getDate(),
+    month: nowDate.toLocaleString("en-US", { month: "long" }),
+    year: nowDate.getFullYear().toString(),
+  });
 
   res
     .status(200)

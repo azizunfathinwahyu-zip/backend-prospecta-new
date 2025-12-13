@@ -12,8 +12,9 @@ import {
 import UserModel from "../models/User.model.js";
 import AuthTokenModel from "../models/AuthToken.model.js";
 import AppError from "../utils/AppError.js";
-import nodemailer from "nodemailer";
 import { upload } from "../services/uploadImage.services.js";
+import ResetPassModel from "../models/ResetPassToken.model.js";
+import { resetPassEmail } from "../services/resetPassEmail.services.js";
 
 const authRouter = express.Router();
 
@@ -130,43 +131,24 @@ authRouter.post("/reset/request", async (req, res) => {
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
   const user = await UserModel.findOne({ email: validation.value.email });
-
   if (!user) throw new AppError("User not found", 404);
 
-  let transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.TRANSPORTER_USER,
-      pass: process.env.TRANSPORTER_PASS,
-    },
+  const { _id, username, email } = user;
+
+  const resetPassToken = jwt.sign({ _id }, process.env.JWT_RESET_PASS_KEY, {
+    expiresIn: "10m",
   });
 
-  let mailOptions = {
-    from: "noreply@gmail.com",
-    to: "beckham44997@gmail.com",
-    subject: "Reset Your Account Password",
-    html: `<h2>Prospecta Password Reset</h2>
-      <p>We've received your request to reset your password. Please click the link below to complete the reset.</p>
-      <a href="${process.env.FRONTEND_URL}/auth/reset-password?email=${validation.value.email}"
-      style="
-          display: inline-block;
-          padding: 10px 20px;
-          background-color: #330099;
-          color: #ffffff;
-          text-decoration: none;
-          border-radius: 6px;
-          font-size: 16px;
-          font-weight: bold;
-          text-align: center;
-          font-family: Arial, sans-serif;
-      ">
-      Reset Password
-    </a>
-    <p>This link is valid for a single use and expires in 24 hours.</p>`,
-  };
+  const newResetPassToken = new ResetPassModel({
+    userId: _id,
+    credentialToken: resetPassToken,
+    expiresIn: new Date(Date.now() + 1000 * 60 * 10),
+  });
+
+  await newResetPassToken.save();
 
   try {
-    await transporter.sendMail(mailOptions);
+    await resetPassEmail(username, email, resetPassToken);
 
     return res.status(200).json({
       status: "success",
@@ -181,20 +163,35 @@ authRouter.put("/reset/new-password", async (req, res) => {
   const validation = resetPassValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
-  const user = await UserModel.findOne({ email: validation.value.email });
-  if (!user) throw new AppError("User not found", 404);
-
-  const { _id, email } = user;
-
-  const newPassword = await bcrypt.hash(validation.value.newPassword, 10);
-  await UserModel.updateOne({ _id }, { password: newPassword });
-
-  await UserOtpModel.deleteOne({ email });
-
-  res.status(200).set("Content-Type", "application/json").json({
-    status: "success",
-    message: "Password reset successfully",
+  const resetPassToken = await ResetPassModel.findOne({
+    credentialToken: validation.value.credentialToken,
   });
+  if (!resetPassToken) throw new AppError("Reset pass token invalid", 401);
+
+  jwt.verify(
+    resetPassToken.credentialToken,
+    process.env.JWT_RESET_PASS_KEY,
+    async (err, decoded) => {
+      if (err) {
+        throw new AppError("Unauthorized", 401);
+      }
+
+      const { _id } = decoded;
+
+      const user = await UserModel.findById(_id);
+      if (!user) throw new AppError("User not found", 404);
+
+      const newPassword = await bcrypt.hash(validation.value.password, 10);
+      await UserModel.updateOne({ _id }, { password: newPassword });
+
+      await ResetPassModel.findByIdAndDelete(_id);
+
+      res.status(200).set("Content-Type", "application/json").json({
+        status: "success",
+        message: "Password reset successfully",
+      });
+    }
+  );
 });
 
 export default authRouter;
