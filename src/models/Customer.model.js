@@ -19,6 +19,7 @@ const customerSchema = new mongoose.Schema(
     phone: String,
     email: String,
     status: String,
+    activeLead: Number,
     probability: Number,
   },
   { timestamps: true }

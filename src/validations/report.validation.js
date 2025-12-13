@@ -5,3 +5,7 @@ export const postReportValidation = Joi.object({
   customerId: Joi.string().required(),
   status: Joi.string().valid("accepted", "rejected").required(),
 });
+
+export const putReportValidation = Joi.object({
+  status: Joi.string().valid("accepted", "rejected").required(),
+});

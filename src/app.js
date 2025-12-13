@@ -7,6 +7,7 @@ import usersRouter from "./routes/users.routes.js";
 import reportsRouter from "./routes/reports.routes.js";
 import customersRouter from "./routes/customers.routes.js";
 import errorHandler from "./middlewares/errorHandler.middleware.js";
+import dashboardRouter from "./routes/dashboard.routes.js";
 
 dotenv.config();
 
@@ -28,6 +29,7 @@ async function startServer() {
     app.use("/v1/users", usersRouter);
     app.use("/v1/reports", reportsRouter);
     app.use("/v1/customers", customersRouter);
+    app.use("/v1/analytics", dashboardRouter);
     app.use(errorHandler);
 
     app.listen(PORT, () => {
