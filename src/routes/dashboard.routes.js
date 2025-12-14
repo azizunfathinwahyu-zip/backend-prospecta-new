@@ -157,6 +157,10 @@ dashboardRouter.get("/dashboard", async (req, res) => {
     (customer) => customer.activeLead === 0
   ).length;
 
+  const topLeadsCustomer = customers
+    .sort((a, b) => b.probability - a.probability)
+    .slice(0, 5);
+
   res.status(200).set("Content-Type", "application/json").json({
     status: "success",
     data: {
@@ -167,6 +171,7 @@ dashboardRouter.get("/dashboard", async (req, res) => {
       dailyCustomerStatusTrend,
       activeLeads,
       nonActiveLeads,
+      topLeadsCustomer,
     },
   });
 });
