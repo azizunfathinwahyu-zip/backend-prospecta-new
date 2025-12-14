@@ -63,12 +63,19 @@ usersRouter.post("/", upload.single("image"), async (req, res) => {
   const validation = postUserValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
-  const { username, email, password, role } = validation.value;
+  const isUserRegistered = !!(await UserModel.findOne({
+    email: validation.value.email,
+  }));
+  if (isUserRegistered) throw new AppError("User registered", 409);
+
+  const hashedPassword = await bcrypt.hash(validation.value.password, 10);
+
+  const { username, email, role } = validation.value;
 
   const newUser = new UserModel({
     username,
     email,
-    password,
+    password: hashedPassword,
     role,
     image: req.file ? req.file.filename : "",
   });
@@ -107,7 +114,19 @@ usersRouter.put("/password/:id", upload.single("image"), async (req, res) => {
   const validation = putUserPasswordValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
-  const newPassword = await bcrypt.hash(validation.value.password, 10);
+  const user = await UserModel.findOne({ email });
+  if (!user) throw new AppError("User not found", 404);
+
+  const { email, password } = validation.value;
+
+  const newPassword = await bcrypt.hash(password, 10);
+
+  const isPasswordCorrect = await bcrypt.compare(newPassword, user.password);
+
+  if (isPasswordCorrect) {
+    throw new AppError("New password must be different from the old one", 400);
+  }
+
   const updatedUser = await UserModel.findByIdAndUpdate(
     req.params.id,
     { password: newPassword },

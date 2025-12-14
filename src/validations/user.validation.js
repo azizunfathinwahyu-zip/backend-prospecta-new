@@ -16,5 +16,6 @@ export const putUserProfileValidation = Joi.object({
 });
 
 export const putUserPasswordValidation = Joi.object({
+  email: Joi.string().email().required(),
   password: Joi.string().min(8).required(),
 });
