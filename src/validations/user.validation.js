@@ -8,10 +8,12 @@ export const postUserValidation = Joi.object({
   image: Joi.string().allow(null, "").optional(),
 });
 
-export const putUserValidation = Joi.object({
+export const putUserProfileValidation = Joi.object({
   username: Joi.string().min(3).max(30).required(),
   email: Joi.string().email().required(),
-  password: Joi.string().min(8).required(),
-  role: Joi.string().required(),
   image: Joi.string().allow(null, "").optional(),
+});
+
+export const putUserPasswordValidation = Joi.object({
+  password: Joi.string().min(8).required(),
 });

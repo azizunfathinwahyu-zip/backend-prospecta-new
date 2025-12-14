@@ -5,7 +5,8 @@ import authenticateTokenHandler from "../middlewares/authenticateToken.middlewar
 import mongoose from "mongoose";
 import {
   postUserValidation,
-  putUserValidation,
+  putUserPasswordValidation,
+  putUserProfileValidation,
 } from "../validations/user.validation.js";
 import { upload } from "../services/uploadImage.services.js";
 
@@ -83,22 +84,40 @@ usersRouter.post("/", upload.single("image"), async (req, res) => {
     });
 });
 
-usersRouter.put("/:id", upload.single("image"), async (req, res) => {
-  const validation = putUserValidation.validate(req.body);
+usersRouter.put("/profile/:id", upload.single("image"), async (req, res) => {
+  const validation = putUserProfileValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
-  const { username, email, password, role, image } = validation.value;
+  const { username, email, image } = validation.value;
 
   const updatedUser = await UserModel.findByIdAndUpdate(
     req.params.id,
-    { username, email, password, role, image },
+    { username, email, image },
     { new: true }
   );
 
   if (!updatedUser) throw new AppError("User not found", 404);
   res.status(200).set("Content-Type", "application/json").json({
     status: "success",
-    message: "User updated successfully",
+    message: "User profile updated successfully",
+  });
+});
+
+usersRouter.put("/password/:id", upload.single("image"), async (req, res) => {
+  const validation = putUserPasswordValidation.validate(req.body);
+  if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
+
+  const newPassword = await bcrypt.hash(validation.value.password, 10);
+  const updatedUser = await UserModel.findByIdAndUpdate(
+    req.params.id,
+    { password: newPassword },
+    { new: true }
+  );
+
+  if (!updatedUser) throw new AppError("User not found", 404);
+  res.status(200).set("Content-Type", "application/json").json({
+    status: "success",
+    message: "User password updated successfully",
   });
 });
 
