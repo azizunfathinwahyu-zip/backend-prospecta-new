@@ -116,10 +116,10 @@ usersRouter.put("/password/:id", async (req, res) => {
   const validation = putUserPasswordValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
-  const user = await UserModel.findOne({ email });
+  const user = await UserModel.findById(req.params.id);
   if (!user) throw new AppError("User not found", 404);
 
-  const { email, password } = validation.value;
+  const { password } = validation.value;
 
   const newPassword = await bcrypt.hash(password, 10);
 
