@@ -7,6 +7,7 @@ import {
   postUserValidation,
   putUserPasswordValidation,
   putUserProfileValidation,
+  putUserValidation,
 } from "../validations/user.validation.js";
 import { upload } from "../services/uploadImage.services.js";
 import bcrypt from "bcrypt";
@@ -90,6 +91,50 @@ usersRouter.post("/", upload.single("image"), async (req, res) => {
       status: "success",
       data: { userId: savedUser._id },
     });
+});
+
+usersRouter.put("/:id", async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id))
+    throw new AppError("Invalid ID", 400);
+
+  const validation = putUserValidation.validate(req.body);
+  if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
+
+  const user = await UserModel.findById(req.params.id);
+  if (!user) throw new AppError("User not found", 404);
+
+  const { username, email, role, password } = validation.value;
+
+  if (password !== null && password !== "") {
+    const newPassword = await bcrypt.hash(password, 10);
+
+    const isPasswordCorrect = await bcrypt.compare(newPassword, user.password);
+
+    if (isPasswordCorrect) {
+      throw new AppError(
+        "New password must be different from the old one",
+        400
+      );
+    }
+
+    const updatedUser = await UserModel.findByIdAndUpdate(
+      req.params.id,
+      {
+        username,
+        email,
+        role,
+        password: password ? newPassword : user.password,
+      },
+      { new: true }
+    );
+
+    if (!updatedUser) throw new AppError("User not found", 404);
+
+    res.status(200).set("Content-Type", "application/json").json({
+      status: "success",
+      message: "User profile updated successfully",
+    });
+  }
 });
 
 usersRouter.put("/profile/:id", upload.single("image"), async (req, res) => {
