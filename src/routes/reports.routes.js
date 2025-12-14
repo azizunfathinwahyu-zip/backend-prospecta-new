@@ -16,7 +16,10 @@ const reportsRouter = express.Router();
 reportsRouter.use(authenticateTokenHandler);
 
 reportsRouter.get("/", async (req, res) => {
-  const reports = await ReportModel.find().select("-__v");
+  const reports = await ReportModel.find().select("-__v").populate({
+    path: "customerId",
+    select: "name phone status",
+  });
   if (!reports) throw new AppError("Reports not found", 404);
 
   const customers = await CustomerModel.find().select("-__v");
@@ -33,10 +36,37 @@ reportsRouter.get("/", async (req, res) => {
     (customer) => customer.status === "rejected"
   ).length;
 
-  res.status(200).set("Content-Type", "application/json").json({
-    status: "success",
-    data: { contactedCustomers, acceptedCustomers, rejectedCustomers, reports },
+  // Transform reports to include customer details
+  const reportsWithCustomer = reports.map((report) => {
+    const reportObj = report.toObject();
+    return {
+      _id: reportObj._id,
+      salesId: reportObj.salesId,
+      customerId: reportObj.customerId?._id || reportObj.customerId,
+      customer: reportObj.customerId
+        ? {
+            name: reportObj.customerId.name,
+            phone: reportObj.customerId.phone,
+            status: reportObj.customerId.status,
+          }
+        : null,
+      createdAt: reportObj.createdAt,
+      updatedAt: reportObj.updatedAt,
+    };
   });
+
+  res
+    .status(200)
+    .set("Content-Type", "application/json")
+    .json({
+      status: "success",
+      data: {
+        contactedCustomers,
+        acceptedCustomers,
+        rejectedCustomers,
+        reports: reportsWithCustomer,
+      },
+    });
 });
 
 reportsRouter.get("/:id", async (req, res) => {
@@ -46,14 +76,19 @@ reportsRouter.get("/:id", async (req, res) => {
   const user = await UserModel.findById(req.params.id);
   if (!user) throw new AppError("Report not found", 404);
 
-  const reports = await ReportModel.find({ salesId: req.params.id }).select(
-    "-__v"
-  );
+  const reports = await ReportModel.find({ salesId: req.params.id })
+    .select("-__v")
+    .populate({
+      path: "customerId",
+      select: "name phone status",
+    });
   if (!reports) throw new AppError("Report not found", 404);
 
   const customers = await Promise.all(
-    reports.map((report) => CustomerModel.findById(report.customerId))
-  );
+    reports.map((report) =>
+      report.customerId ? Promise.resolve(report.customerId) : null
+    )
+  ).then((results) => results.filter(Boolean));
 
   const contactedCustomers = reports.length;
   const acceptedCustomers = customers.filter(
@@ -63,10 +98,37 @@ reportsRouter.get("/:id", async (req, res) => {
     (customer) => customer.status === "rejected"
   ).length;
 
-  res.status(200).set("Content-Type", "application/json").json({
-    status: "success",
-    data: { contactedCustomers, acceptedCustomers, rejectedCustomers, reports },
+  // Transform reports to include customer details
+  const reportsWithCustomer = reports.map((report) => {
+    const reportObj = report.toObject();
+    return {
+      _id: reportObj._id,
+      salesId: reportObj.salesId,
+      customerId: reportObj.customerId?._id || reportObj.customerId,
+      customer: reportObj.customerId
+        ? {
+            name: reportObj.customerId.name,
+            phone: reportObj.customerId.phone,
+            status: reportObj.customerId.status,
+          }
+        : null,
+      createdAt: reportObj.createdAt,
+      updatedAt: reportObj.updatedAt,
+    };
   });
+
+  res
+    .status(200)
+    .set("Content-Type", "application/json")
+    .json({
+      status: "success",
+      data: {
+        contactedCustomers,
+        acceptedCustomers,
+        rejectedCustomers,
+        reports: reportsWithCustomer,
+      },
+    });
 });
 
 reportsRouter.get("/export/:id", async (req, res) => {

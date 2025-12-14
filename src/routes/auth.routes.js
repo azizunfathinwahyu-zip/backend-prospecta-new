@@ -15,6 +15,7 @@ import AppError from "../utils/AppError.js";
 import { upload } from "../services/uploadImage.services.js";
 import ResetPassModel from "../models/ResetPassToken.model.js";
 import { resetPassEmail } from "../services/resetPassEmail.services.js";
+import authenticateTokenHandler from "../middlewares/authenticateToken.middleware.js";
 
 const authRouter = express.Router();
 
@@ -55,7 +56,7 @@ authRouter.post("/login", async (req, res) => {
 
   if (!user) throw new AppError("Invalid email or password", 401);
 
-  const { _id, username, email, role, password } = user;
+  const { _id, username, email, role, password, image } = user;
 
   const isPasswordCorrect = await bcrypt.compare(
     validation.value.password,
@@ -63,6 +64,7 @@ authRouter.post("/login", async (req, res) => {
   );
   if (!isPasswordCorrect) throw new AppError("Invalid email or password", 401);
 
+  // Generate tokens
   const accessToken = jwt.sign(
     { _id, username, email, role },
     process.env.JWT_ACCESS_KEY,
@@ -71,20 +73,94 @@ authRouter.post("/login", async (req, res) => {
   const refreshToken = jwt.sign(
     { _id, username, email, role },
     process.env.JWT_REFRESH_KEY,
-    { expiresIn: "7d" }
+    { expiresIn: "24h" }
   );
 
+  // Hash and save refresh token to database
+  const tokenHash = AuthTokenModel.hashToken(refreshToken);
   const newRefreshToken = new AuthTokenModel({
     userId: _id,
-    token: refreshToken,
-    expiresIn: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
+    tokenHash: tokenHash,
+    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24), // 24 hours
   });
 
   await newRefreshToken.save();
 
+  // Set HTTP-only cookie for access token
+  res.cookie("accessToken", accessToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    maxAge: 10 * 60 * 1000, // 10 minutes
+  });
+
+  res
+    .status(200)
+    .set("Content-Type", "application/json")
+    .json({
+      status: "success",
+      data: {
+        accessToken,
+        refreshToken,
+        expiresIn: 600, // 10 minutes in seconds
+      },
+    });
+});
+
+// Get current authenticated user
+authRouter.get("/me", authenticateTokenHandler, async (req, res) => {
+  const imageUrl = req.user.image
+    ? `${req.protocol}://${req.get("host")}/images/${req.user.image}`
+    : null;
+
+  res
+    .status(200)
+    .set("Content-Type", "application/json")
+    .json({
+      status: "success",
+      data: {
+        user: {
+          _id: req.user._id,
+          username: req.user.username,
+          email: req.user.email,
+          role: req.user.role,
+          image: imageUrl,
+        },
+      },
+    });
+});
+
+// Logout - clear cookie and optionally revoke refresh token
+authRouter.post("/logout", authenticateTokenHandler, async (req, res) => {
+  // Get refresh token from request body (optional) - handle cases where body might be invalid
+  let refreshToken = null;
+
+  try {
+    refreshToken =
+      req.body && typeof req.body === "object" ? req.body.refreshToken : null;
+  } catch (error) {
+    // Ignore body parsing errors for logout
+    refreshToken = null;
+  }
+
+  if (refreshToken) {
+    try {
+      const tokenHash = AuthTokenModel.hashToken(refreshToken);
+      const storedToken = await AuthTokenModel.findOne({ tokenHash });
+
+      if (storedToken) {
+        await storedToken.revoke();
+      }
+    } catch (error) {
+      // Continue logout even if token revocation fails
+      console.error("Token revocation error:", error);
+    }
+  }
+
+  res.clearCookie("accessToken");
   res.status(200).set("Content-Type", "application/json").json({
     status: "success",
-    data: { accessToken, refreshToken },
+    message: "Logged out successfully",
   });
 });
 
@@ -92,36 +168,71 @@ authRouter.post("/refresh-token", async (req, res) => {
   const validation = refreshTokenValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
-  const refreshToken = await AuthTokenModel.findOne({
-    token: validation.value.token,
-  });
-  if (!refreshToken) throw new AppError("Refresh token invalid", 401);
+  const providedToken = validation.value.token;
+  const tokenHash = AuthTokenModel.hashToken(providedToken);
 
+  // Find token in database
+  const storedToken = await AuthTokenModel.findOne({ tokenHash });
+  if (!storedToken) throw new AppError("Refresh token invalid", 401);
+
+  // Check if token is still valid (not revoked and not expired)
+  if (!storedToken.isValid()) {
+    throw new AppError("Refresh token expired or revoked", 401);
+  }
+
+  // Verify JWT
   jwt.verify(
-    refreshToken.token,
+    providedToken,
     process.env.JWT_REFRESH_KEY,
     async (err, decoded) => {
       if (err) {
-        throw new AppError("Unauthorized", 401);
+        throw new AppError("Invalid refresh token", 401);
       }
 
-      const { _id, username, email } = decoded;
+      const { _id, username, email, role } = decoded;
 
-      const isUserRegistered = !!(await UserModel.findById({
-        _id,
-      }));
-      if (!isUserRegistered) throw new AppError("Unauthorized", 401);
+      // Verify user still exists
+      const user = await UserModel.findById(_id);
+      if (!user) throw new AppError("User not found", 401);
 
-      const accessToken = jwt.sign(
-        { _id, username, email },
+      // Generate new access token
+      const newAccessToken = jwt.sign(
+        { _id, username, email, role },
         process.env.JWT_ACCESS_KEY,
         { expiresIn: "10m" }
       );
 
-      res.status(200).set("Content-Type", "application/json").json({
-        status: "success",
-        data: { accessToken },
+      // Token rotation (best practice): generate new refresh token
+      const newRefreshToken = jwt.sign(
+        { _id, username, email, role },
+        process.env.JWT_REFRESH_KEY,
+        { expiresIn: "24h" }
+      );
+
+      const newTokenHash = AuthTokenModel.hashToken(newRefreshToken);
+
+      // Revoke old refresh token
+      await storedToken.revoke();
+
+      // Save new refresh token
+      const tokenRecord = new AuthTokenModel({
+        userId: _id,
+        tokenHash: newTokenHash,
+        expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24), // 24 hours
       });
+      await tokenRecord.save();
+
+      res
+        .status(200)
+        .set("Content-Type", "application/json")
+        .json({
+          status: "success",
+          data: {
+            accessToken: newAccessToken,
+            refreshToken: newRefreshToken,
+            expiresIn: 600, // 10 minutes in seconds
+          },
+        });
     }
   );
 });
