@@ -147,7 +147,9 @@ usersRouter.put("/:id", async (req, res) => {
     throw new AppError("Invalid ID", 400);
 
   const validation = putUserValidation.validate(req.body);
-  if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
+  if (validation.error) {
+    throw new AppError(validation.error.details[0].message, 400);
+  }
 
   const user = await UserModel.findById(req.params.id);
   if (!user) throw new AppError("User not found", 404);
