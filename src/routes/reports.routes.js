@@ -131,6 +131,37 @@ reportsRouter.get("/:id", async (req, res) => {
     });
 });
 
+reportsRouter.get("/export/global", async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id))
+    throw new AppError("Invalid ID", 400);
+
+  const reports = await ReportModel.find().select("-__v");
+  if (!reports || reports.length === 0)
+    throw new AppError("Report not found", 404);
+
+  const formattedReport = await Promise.all(
+    reports.map(async (report) => {
+      const customer = await CustomerModel.findById(report.customerId).select(
+        "-__v"
+      );
+      const { ID, name, email, phone, status, day, month, year } = customer;
+
+      report.customerID = ID;
+      report.customerName = name;
+      report.customerEmail = email;
+      report.customerPhone = phone;
+      report.status = status;
+      report.contactingDate = new Date(`${month} ${day}, ${year}`);
+
+      return report;
+    })
+  );
+
+  console.log(formattedReport);
+
+  generateReportPDF(formattedReport, res);
+});
+
 reportsRouter.get("/export/:id", async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id))
     throw new AppError("Invalid ID", 400);
