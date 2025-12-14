@@ -12,7 +12,7 @@ import { upload } from "../services/uploadImage.services.js";
 
 const usersRouter = express.Router();
 
-usersRouter.use(authenticateTokenHandler);
+// usersRouter.use(authenticateTokenHandler);
 
 usersRouter.get("/", async (req, res) => {
   const users = await UserModel.find();
@@ -95,11 +95,11 @@ usersRouter.put("/profile/:id", upload.single("image"), async (req, res) => {
   const validation = putUserProfileValidation.validate(req.body);
   if (validation.error || !req.body) throw new AppError("Invalid payload", 400);
 
-  const { username, email, image } = validation.value;
+  const { username, email } = validation.value;
 
   const updatedUser = await UserModel.findByIdAndUpdate(
     req.params.id,
-    { username, email, image },
+    { username, email, image: req.file ? req.file.filename : "" },
     { new: true }
   );
 

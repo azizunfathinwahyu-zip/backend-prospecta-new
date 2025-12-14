@@ -135,9 +135,13 @@ authRouter.post("/reset/request", async (req, res) => {
 
   const { _id, username, email } = user;
 
-  const resetPassToken = jwt.sign({ _id }, process.env.JWT_RESET_PASS_KEY, {
-    expiresIn: "10m",
-  });
+  const resetPassToken = jwt.sign(
+    { _id, email },
+    process.env.JWT_RESET_PASS_KEY,
+    {
+      expiresIn: "10m",
+    }
+  );
 
   const newResetPassToken = new ResetPassModel({
     userId: _id,
@@ -146,6 +150,8 @@ authRouter.post("/reset/request", async (req, res) => {
   });
 
   await newResetPassToken.save();
+
+  console.log(resetPassToken);
 
   try {
     await resetPassEmail(username, email, resetPassToken);

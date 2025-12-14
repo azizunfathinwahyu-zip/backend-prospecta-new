@@ -118,9 +118,12 @@ reportsRouter.post("/", async (req, res) => {
   if (!customer) throw new AppError("Customer not found", 404);
 
   const savedReport = await ReportModel.findOneAndUpdate(
-    { salesId },
+    { salesId, customerId },
     {
-      $set: { salesId, customerId },
+      $set: {
+        salesId,
+        customerId,
+      },
     },
     {
       upsert: true,
