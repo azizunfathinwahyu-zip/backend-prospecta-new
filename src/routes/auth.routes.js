@@ -249,20 +249,14 @@ authRouter.post("/reset/request", async (req, res) => {
   const resetPassToken = jwt.sign(
     { _id, email },
     process.env.JWT_RESET_PASS_KEY,
-    {
-      expiresIn: "10m",
-    }
+    { expiresIn: "10m" }
   );
 
-  const newResetPassToken = new ResetPassModel({
+  await ResetPassModel.create({
     userId: _id,
     credentialToken: resetPassToken,
     expiresIn: new Date(Date.now() + 1000 * 60 * 10),
   });
-
-  await newResetPassToken.save();
-
-  console.log(resetPassToken);
 
   try {
     await resetPassEmail(username, email, resetPassToken);
@@ -272,7 +266,8 @@ authRouter.post("/reset/request", async (req, res) => {
       message: "Password reset link sent to email",
     });
   } catch (err) {
-    throw new AppError("Failed to send reset link email", 500);
+    console.error("RESET PASSWORD EMAIL ERROR:", err);
+    throw new AppError(err.message || "Failed to send reset link email", 500);
   }
 });
 
