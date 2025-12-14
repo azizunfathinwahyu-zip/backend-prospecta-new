@@ -132,9 +132,6 @@ reportsRouter.get("/:id", async (req, res) => {
 });
 
 reportsRouter.get("/export/global", async (req, res) => {
-  if (!mongoose.Types.ObjectId.isValid(req.params.id))
-    throw new AppError("Invalid ID", 400);
-
   const reports = await ReportModel.find().select("-__v");
   if (!reports || reports.length === 0)
     throw new AppError("Report not found", 404);
