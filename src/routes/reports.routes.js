@@ -69,68 +69,6 @@ reportsRouter.get("/", async (req, res) => {
     });
 });
 
-reportsRouter.get("/:id", async (req, res) => {
-  if (!mongoose.Types.ObjectId.isValid(req.params.id))
-    throw new AppError("Invalid ID", 400);
-
-  const user = await UserModel.findById(req.params.id);
-  if (!user) throw new AppError("Report not found", 404);
-
-  const reports = await ReportModel.find({ salesId: req.params.id })
-    .select("-__v")
-    .populate({
-      path: "customerId",
-      select: "name phone status",
-    });
-  if (!reports) throw new AppError("Report not found", 404);
-
-  const customers = await Promise.all(
-    reports.map((report) =>
-      report.customerId ? Promise.resolve(report.customerId) : null
-    )
-  ).then((results) => results.filter(Boolean));
-
-  const contactedCustomers = reports.length;
-  const acceptedCustomers = customers.filter(
-    (customer) => customer.status === "accepted"
-  ).length;
-  const rejectedCustomers = customers.filter(
-    (customer) => customer.status === "rejected"
-  ).length;
-
-  // Transform reports to include customer details
-  const reportsWithCustomer = reports.map((report) => {
-    const reportObj = report.toObject();
-    return {
-      _id: reportObj._id,
-      salesId: reportObj.salesId,
-      customerId: reportObj.customerId?._id || reportObj.customerId,
-      customer: reportObj.customerId
-        ? {
-            name: reportObj.customerId.name,
-            phone: reportObj.customerId.phone,
-            status: reportObj.customerId.status,
-          }
-        : null,
-      createdAt: reportObj.createdAt,
-      updatedAt: reportObj.updatedAt,
-    };
-  });
-
-  res
-    .status(200)
-    .set("Content-Type", "application/json")
-    .json({
-      status: "success",
-      data: {
-        contactedCustomers,
-        acceptedCustomers,
-        rejectedCustomers,
-        reports: reportsWithCustomer,
-      },
-    });
-});
-
 reportsRouter.get("/export/global", async (req, res) => {
   const reports = await ReportModel.find().select("-__v");
   if (!reports || reports.length === 0)
@@ -193,6 +131,68 @@ reportsRouter.get("/export/:id", async (req, res) => {
   console.log(formattedReport);
 
   generateReportPDF(formattedReport, res);
+});
+
+reportsRouter.get("/:id", async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id))
+    throw new AppError("Invalid ID", 400);
+
+  const user = await UserModel.findById(req.params.id);
+  if (!user) throw new AppError("Report not found", 404);
+
+  const reports = await ReportModel.find({ salesId: req.params.id })
+    .select("-__v")
+    .populate({
+      path: "customerId",
+      select: "name phone status",
+    });
+  if (!reports) throw new AppError("Report not found", 404);
+
+  const customers = await Promise.all(
+    reports.map((report) =>
+      report.customerId ? Promise.resolve(report.customerId) : null
+    )
+  ).then((results) => results.filter(Boolean));
+
+  const contactedCustomers = reports.length;
+  const acceptedCustomers = customers.filter(
+    (customer) => customer.status === "accepted"
+  ).length;
+  const rejectedCustomers = customers.filter(
+    (customer) => customer.status === "rejected"
+  ).length;
+
+  // Transform reports to include customer details
+  const reportsWithCustomer = reports.map((report) => {
+    const reportObj = report.toObject();
+    return {
+      _id: reportObj._id,
+      salesId: reportObj.salesId,
+      customerId: reportObj.customerId?._id || reportObj.customerId,
+      customer: reportObj.customerId
+        ? {
+            name: reportObj.customerId.name,
+            phone: reportObj.customerId.phone,
+            status: reportObj.customerId.status,
+          }
+        : null,
+      createdAt: reportObj.createdAt,
+      updatedAt: reportObj.updatedAt,
+    };
+  });
+
+  res
+    .status(200)
+    .set("Content-Type", "application/json")
+    .json({
+      status: "success",
+      data: {
+        contactedCustomers,
+        acceptedCustomers,
+        rejectedCustomers,
+        reports: reportsWithCustomer,
+      },
+    });
 });
 
 reportsRouter.post("/", async (req, res) => {
