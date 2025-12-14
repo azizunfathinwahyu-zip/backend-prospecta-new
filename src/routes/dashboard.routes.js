@@ -22,7 +22,8 @@ dashboardRouter.get("/dashboard", async (req, res) => {
   ).length;
 
   const contactedCustomers = customers.filter(
-    (customer) => customer.status === "contacted"
+    (customer) =>
+      customer.status === "rejected" || customer.status === "accepted"
   ).length;
 
   const conversionRate = `${(
