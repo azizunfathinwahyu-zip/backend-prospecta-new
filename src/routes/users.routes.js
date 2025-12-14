@@ -155,7 +155,7 @@ usersRouter.put("/:id", async (req, res) => {
   const user = await UserModel.findById(req.params.id);
   if (!user) throw new AppError("User not found", 404);
 
-  const { username, email, role, password } = validation.value;
+  const { username, email, role, password } = value;
 
   if (password !== null && password !== "") {
     const newPassword = await bcrypt.hash(password, 10);
