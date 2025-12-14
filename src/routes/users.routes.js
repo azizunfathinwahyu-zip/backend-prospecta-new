@@ -143,51 +143,47 @@ usersRouter.put("/password/:id", async (req, res) => {
 });
 
 usersRouter.put("/:id", async (req, res) => {
-  if (!mongoose.Types.ObjectId.isValid(req.params.id))
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     throw new AppError("Invalid ID", 400);
+  }
 
   const { error, value } = putUserValidation.validate(req.body);
-
   if (error) {
     throw new AppError(error.details[0].message, 400);
   }
 
   const user = await UserModel.findById(req.params.id);
-  if (!user) throw new AppError("User not found", 404);
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
 
   const { username, email, role, password } = value;
 
-  if (password !== null && password !== "") {
-    const newPassword = await bcrypt.hash(password, 10);
+  const updateData = { username, email, role };
 
-    const isPasswordCorrect = await bcrypt.compare(newPassword, user.password);
-
-    if (isPasswordCorrect) {
+  // password OPTIONAL
+  if (password) {
+    const isSamePassword = await bcrypt.compare(password, user.password);
+    if (isSamePassword) {
       throw new AppError(
         "New password must be different from the old one",
         400
       );
     }
 
-    const updatedUser = await UserModel.findByIdAndUpdate(
-      req.params.id,
-      {
-        username,
-        email,
-        role,
-        password: password ? newPassword : user.password,
-      },
-      { new: true }
-    );
-
-    if (!updatedUser) throw new AppError("User not found", 404);
-
-    res.status(200).set("Content-Type", "application/json").json({
-      status: "success",
-      message: "User profile updated successfully",
-    });
+    updateData.password = await bcrypt.hash(password, 10);
   }
+
+  await UserModel.findByIdAndUpdate(req.params.id, updateData, {
+    new: true,
+  });
+
+  return res.status(200).json({
+    status: "success",
+    message: "User profile updated successfully",
+  });
 });
+
 
 usersRouter.delete("/:id", async (req, res) => {
   const deleteUser = await UserModel.findByIdAndDelete(req.params.id);
