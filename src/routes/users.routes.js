@@ -9,10 +9,11 @@ import {
   putUserProfileValidation,
 } from "../validations/user.validation.js";
 import { upload } from "../services/uploadImage.services.js";
+import bcrypt from "bcrypt";
 
 const usersRouter = express.Router();
 
-// usersRouter.use(authenticateTokenHandler);
+usersRouter.use(authenticateTokenHandler);
 
 usersRouter.get("/", async (req, res) => {
   const users = await UserModel.find();
