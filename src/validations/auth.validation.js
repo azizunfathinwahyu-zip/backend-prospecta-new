@@ -17,17 +17,6 @@ export const verifyUserValidation = Joi.object({
   email: Joi.string().email().required(),
 });
 
-export const verifyOtpValidation = Joi.object({
-  email: Joi.string().email().required(),
-  otp: Joi.string().length(6).required(),
-});
-
-export const resetPassValidation = Joi.object({
-  email: Joi.string().email().required(),
-  credentialToken: Joi.string().required(),
-  password: Joi.string().min(8).required(),
-});
-
 export const refreshTokenValidation = Joi.object({
   token: Joi.string().required(),
 });

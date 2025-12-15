@@ -36,7 +36,6 @@ reportsRouter.get("/", async (req, res) => {
     (customer) => customer.status === "rejected"
   ).length;
 
-  // Transform reports to include customer details
   const reportsWithCustomer = reports.map((report) => {
     const reportObj = report.toObject();
     return {
@@ -91,9 +90,6 @@ reportsRouter.get("/export/global", async (req, res) => {
       return report;
     })
   );
-
-  console.log(formattedReport);
-
   generateReportPDF(formattedReport, res);
 });
 
@@ -127,9 +123,6 @@ reportsRouter.get("/export/:id", async (req, res) => {
       return report;
     })
   );
-
-  console.log(formattedReport);
-
   generateReportPDF(formattedReport, res);
 });
 
@@ -162,7 +155,6 @@ reportsRouter.get("/:id", async (req, res) => {
     (customer) => customer.status === "rejected"
   ).length;
 
-  // Transform reports to include customer details
   const reportsWithCustomer = reports.map((report) => {
     const reportObj = report.toObject();
     return {

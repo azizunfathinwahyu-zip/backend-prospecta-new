@@ -26,17 +26,14 @@ const authTokenSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-// Static method to hash token
 authTokenSchema.statics.hashToken = function (token) {
     return crypto.createHash("sha256").update(token).digest("hex");
 };
 
-// Method to check if token is valid
 authTokenSchema.methods.isValid = function () {
     return !this.revokedAt && this.expiresAt > new Date();
 };
 
-// Method to revoke token
 authTokenSchema.methods.revoke = function () {
     this.revokedAt = new Date();
     return this.save();

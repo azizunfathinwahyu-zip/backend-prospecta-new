@@ -3,7 +3,6 @@ import AppError from "../utils/AppError.js";
 import jwt from "jsonwebtoken";
 
 export default async function authenticateTokenHandler(req, res, next) {
-    // Extract token from cookie or Authorization header
     const token =
         req.cookies?.accessToken ||
         (req.headers.authorization?.startsWith("Bearer ")
@@ -24,7 +23,6 @@ export default async function authenticateTokenHandler(req, res, next) {
             return next(new AppError("Unauthorized", 401));
         }
 
-        // Attach user to request for use in routes
         req.user = {
             _id: user._id,
             username: user.username,
