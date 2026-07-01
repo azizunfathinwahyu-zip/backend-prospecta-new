@@ -3,6 +3,7 @@ import UserModel from "../models/User.model.js";
 import CustomerModel from "../models/Customer.model.js";
 import AppError from "../utils/AppError.js";
 import authenticateTokenHandler from "../middlewares/authenticateToken.middleware.js";
+import authorize from "../middlewares/authorize.middleware.js";
 import mongoose from "mongoose";
 import ReportModel from "../models/CustomerReports.model.js";
 import {
@@ -68,28 +69,42 @@ reportsRouter.get("/", async (req, res) => {
     });
 });
 
-reportsRouter.get("/export/global", async (req, res) => {
+reportsRouter.get("/export/global", authorize("admin"), async (req, res) => {
   const reports = await ReportModel.find().select("-__v");
   if (!reports || reports.length === 0)
     throw new AppError("Report not found", 404);
 
   const formattedReport = await Promise.all(
     reports.map(async (report) => {
-      const customer = await CustomerModel.findById(report.customerId).select(
-        "-__v"
-      );
+      const reportObj = report.toObject();
+      
+      // Ambil data customer
+      const customer = await CustomerModel.findById(reportObj.customerId).select("-__v");
+      
+      // TAMBAHKAN PENGECEKAN INI:
+      if (!customer) {
+        // Jika customer tidak ditemukan, berikan nilai default atau skip
+        reportObj.customerID = "N/A";
+        reportObj.customerName = "Unknown Customer";
+        reportObj.status = "unknown";
+        reportObj.contactingDate = null;
+        return reportObj;
+      }
+
+      // Jika customer ditemukan, baru lakukan destructuring
       const { ID, name, email, phone, status, day, month, year } = customer;
 
-      report.customerID = ID;
-      report.customerName = name;
-      report.customerEmail = email;
-      report.customerPhone = phone;
-      report.status = status;
-      report.contactingDate = new Date(`${month} ${day}, ${year}`);
+      reportObj.customerID = ID;
+      reportObj.customerName = name;
+      reportObj.customerEmail = email;
+      reportObj.customerPhone = phone;
+      reportObj.status = status;
+      reportObj.contactingDate = new Date(`${month} ${day}, ${year}`);
 
-      return report;
+      return reportObj;
     })
   );
+  
   generateReportPDF(formattedReport, res);
 });
 

@@ -16,8 +16,8 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 8080;
 
-const dbName = "prospecta";
-const databaseUri = `mongodb+srv://ProspectaTeam:${process.env.MONGODB_ATLAS_PASS}@asahprospecta.jvdnblo.mongodb.net/${dbName}?retryWrites=true&w=majority`;
+const dbName = "test";
+const databaseUri = `mongodb+srv://azizunfathin_db_user:${process.env.MONGODB_ATLAS_PASS}@cluster0.hf6riul.mongodb.net/?appName=Cluster0`;
 
 app.use(
     cors({
